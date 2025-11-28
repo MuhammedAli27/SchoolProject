@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Город рядом</title>
+  <meta name="description" content="Твой умный городской помощник">
+
+  <!-- 🔒 Защита: редирект, если не авторизован -->
+  <script>
+    (function() {
+      const user = localStorage.getItem('currentUser');
+      if (!user) {
+        window.location.replace('login.html');
+      }
+    })();
+  </script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📍</text></svg>">
+</head>
+<body>
+<div class="hamburger" id="hamburgerMenu">
+  <div class="hamburger-line"></div>
+  <div class="hamburger-line"></div>
+  <div class="hamburger-line"></div>
+</div>
+
+<div class="side-menu" id="sideMenu">
+  <div class="menu-header">
+    <h3>📝 Заметки</h3>
+    <span class="close-menu" id="closeMenu">&times;</span>
+  </div>
+  <div class="menu-content">
+    <textarea id="notesInput" placeholder="Напишите свои заметки..."></textarea>
+    <button id="saveNotesBtn" class="btn btn-primary">Сохранить</button>
+  </div>
+</div>
+
+<div class="app">
+  <header class="hero fade-in">
+    <div class="header-controls">
+      <div class="theme-toggle" id="themeToggle">🌓</div>
+      <button class="btn-icon" id="voiceBtn">🎙️</button>
+      <button class="btn-icon" id="accessibilityBtn">👁️</button>
+      <button class="btn-icon" id="logoutBtn">🚪</button>
+    </div>
+    <h1>Город рядом</h1>
+    <div class="weather-aqi">
+      <span id="weatherInfo">🌤 +18°C</span>
+      <span id="aqiInfo">🍃 Воздух: Хорошо</span>
+    </div>
+    <p class="hero-sub">Твой умный глаз и голос города</p>
+  </header>
+
+  <div class="chat-bot" id="chatBot" style="display:none;">
+    <div class="chat-header">💬 Городской ассистент</div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="bot-message">Привет! Спроси: «Где туалет?», «Покажи аптеки» и т.д.</div>
+    </div>
+    <div class="chat-input">
+      <input type="text" id="chatInput" placeholder="Спроси..." />
+      <button id="chatSend">➤</button>
+    </div>
+  </div>
+
+  <main>
+    <section class="alerts fade-in">
+      <h2>🚨 Оповещения</h2>
+      <div class="alert-list">
+        <div class="alert-item">⚠️ Отключение воды завтра с 10:00 до 14:00</div>
+        <div class="alert-item">🚧 Ремонт дороги — до 25.11</div>
+      </div>
+    </section>
+
+    <section class="filters fade-in">
+      <h2>🔍 Найти на карте</h2>
+      <div class="filter-buttons">
+        <button class="btn-filter active" data-type="all">Все</button>
+        <button class="btn-filter" data-type="shop">🛒 Магазины</button>
+        <button class="btn-filter" data-type="cafe">☕ Кафе</button>
+        <button class="btn-filter" data-type="mall">🛍️ ТЦ</button>
+        <button class="btn-filter" data-type="park">🌳 Парки</button>
+        <button class="btn-filter" data-type="pharmacy">💊 Аптеки</button>
+        <button class="btn-filter" data-type="hospital">🏥 Больницы</button>
+        <button class="btn-filter" data-type="toilet">🚻 Туалеты</button>
+        <button class="btn-filter" data-type="charger">🔋 Зарядки</button>
+      </div>
+    </section>
+
+    <section class="gas-stations fade-in">
+      <h2>⛽ Каталог заправок</h2>
+      <button id="showGasStationsBtn" class="btn btn-outline">Показать на карте</button>
+      <div id="gasStationsList" class="gas-list"></div>
+    </section>
+
+    <section class="movies fade-in">
+      <div class="movies-header" id="moviesToggle">
+        <h2>🎬 Фильмы на вечер</h2>
+        <span class="toggle-arrow">▼</span>
+      </div>
+      <div class="movies-grid" id="moviesGrid"></div>
+    </section>
+
+    <section class="places fade-in">
+      <h2>🌿 Где погулять</h2>
+      <div class="places-controls">
+        <input type="text" id="walkCityInput" placeholder="Твой город..." />
+        <button id="searchWalkBtn" class="btn btn-outline">Найти</button>
+      </div>
+      <div class="places-grid" id="placesGrid">
+        <div class="places-placeholder">Введите город и нажмите «Найти»</div>
+      </div>
+    </section>
+
+    <section class="search-box fade-in">
+      <h2>🔎 Искать объект</h2>
+      <div class="search-controls">
+        <input type="text" id="searchInput" placeholder="Ашан, Starbucks..." />
+        <button id="searchObjectBtn" class="btn btn-outline">Найти</button>
+      </div>
+    </section>
+
+    <section class="favorites fade-in">
+      <h2>❤️ Избранное</h2>
+      <div id="favoritesList" class="favorites-list">Нет сохранённых мест</div>
+      <button id="exportPdfBtn" class="btn btn-outline">📥 Экспорт в PDF</button>
+    </section>
+
+    <section class="stats fade-in">
+      <h2>📈 Активность района</h2>
+      <div class="stats-grid">
+        <div class="stat-card"><span class="stat-value" id="problemsCount">42</span> проблем</div>
+        <div class="stat-card"><span class="stat-value" id="solvedCount">31</span> решено ✅</div>
+        <div class="stat-card"><span class="stat-value" id="usersCount">128</span> активных</div>
+      </div>
+    </section>
+
+    <section class="report fade-in">
+      <h2>🛠️ Сообщить о проблеме</h2>
+      <button id="reportBtn" class="btn btn-primary">Добавить проблему</button>
+      <div id="reportForm" class="form hidden">
+        <textarea id="problemDesc" placeholder="Опиши проблему..."></textarea>
+        <button id="submitBtn" class="btn btn-submit">Отправить</button>
+      </div>
+    </section>
+
+    <section class="map fade-in">
+      <h2>🗺️ Твой квартал</h2>
+      <div class="map-controls">
+        <div class="city-search">
+          <input type="text" id="cityInput" placeholder="Твой город..." />
+          <button id="searchBtn" class="btn btn-outline">Найти</button>
+        </div>
+        <div class="map-tools">
+          <button id="routeBtn" class="btn btn-sm">🚶 Маршрут</button>
+          <button id="fullScreenBtn" class="btn btn-sm">⤢ Полный экран</button>
+        </div>
+      </div>
+      <div id="interactive-map"></div>
+    </section>
+  </main>
+
+  <button id="openChatBtn" class="btn btn-assistant">💬 Ассистент</button>
+  <div id="notification" class="notification hidden"></div>
+
+  <footer class="fade-in">
+    <p>Сделано с ❤️ | <span class="signature">Мухаммед 10"В"</span> • 2025</p>
+  </footer>
+</div>
+
+<div id="stars-container"></div>
+<div id="comets-container"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+  // Обязательно: обработчик выхода
+  document.getElementById('logoutBtn').onclick = () => {
+    localStorage.removeItem('currentUser');
+    window.location.href = 'login.html';
+  };
+</script>
+<script src="script.js"></script>
+</body>
+</html>

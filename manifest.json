@@ -1,0 +1,16 @@
+{
+  "name": "Город рядом",
+  "short_name": "Город",
+  "description": "Твой умный городской помощник",
+  "start_url": "/login.html",
+  "display": "standalone",
+  "background_color": "#0b0b10",
+  "theme_color": "#6366f1",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
